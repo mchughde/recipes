@@ -15,7 +15,8 @@ const CATEGORIES = [
   { id: 'meat',        label: 'Meat',              icon: '🥩',
     img: 'https://img.taste.com.au/SDKrW8yn/w720-h480-cfill-q80/taste/2016/11/roast-lamb-with-honey-mustard-and-thyme-glaze-102875-1.jpeg' },
   { id: 'seafood',     label: 'Seafood',           icon: '🐟',
-    img: 'https://www.coles.com.au/_next/image?url=https%3A%2F%2Fwww.coles.com.au%2F%2Fcontent%2Fdam%2Fcoles%2Fcusp%2Frecipes-inspiration%2Fwfd%2Fwinter26-wfd%2FRoastedSalmonwithTahiniSauce_3386-480x288.jpg&w=1920&q=90' },
+    // Coles' photo was refused by their bot protection at times (broken on her Mac, 10 Dec 2026).
+    img: 'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=720&h=480&fit=crop&q=80' },
   { id: 'light-meals', label: 'Light Meals',       icon: '🥗',
     img: 'https://images.immediate.co.uk/production/volatile/sites/30/2022/12/Cheese-and-onion-quiche-183a105.jpg?quality=90&webp=true&resize=900,817' },
   { id: 'desserts',    label: 'Desserts & Slices', icon: '🍰',
@@ -231,8 +232,8 @@ function renderHome() {
         const photo = catPhotoFor(cat);
         return `
         <div class="cat-card" data-cat="${cat.id}" data-edit="${catEditMode}">
-          <img src="${escHtml(photo)}" alt="${escHtml(cat.label)}"
-               onerror="this.style.background='#FEF3C7'">
+          <img src="${escHtml(photo)}" alt="${escHtml(cat.label)}" data-default="${escHtml(cat.img)}"
+               onerror="if (this.dataset.default && this.src !== this.dataset.default) { this.src = this.dataset.default; } else { this.onerror = null; this.alt = ''; this.style.background = '#FEF3C7'; }">
           <div class="cat-overlay"></div>
           ${catEditMode ? `<div class="cat-edit-btn">${iconCamera(18)}</div>` : ''}
           <div class="cat-info">
@@ -1136,7 +1137,7 @@ const PHOTO_POOLS = {
   'meat':        ['1529692236671-f1f6cf9683ba', '1546069901-ba9599a7e63c', '1568901346375-23c9450c58cd', '1414235077428-338989a2e8c0'],
   'light-meals': ['1525351484163-7529414344d8', '1565299624946-b28f40a0ae38', '1560717845-968823efbee1', '1533089860892-a7c6f0a88666'],
   'desserts':    ['1488477181946-6428a0291777', '1550617931-e17a7b70dce2'],
-  'seafood':     ['1565680018434-b513d5e5fd47', '1559742472-3b8a5f8a5f8a'],
+  'seafood':     ['1565680018434-b513d5e5fd47', '1467003909585-2f8a72700288'],
   'other':       ['1504674900247-0877df9cc836', '1565299585323-38d6b0865b47'],
 };
 
