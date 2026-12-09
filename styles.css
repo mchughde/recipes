@@ -223,6 +223,27 @@ p  { font-size: 15px; line-height: 1.6; color: var(--text-secondary); }
 .backup-btn:hover { background: var(--border); color: var(--text-primary); }
 .backup-divider { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; }
 
+/* ── Sync ── */
+.sync-line {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  margin: 0 16px 8px; font-size: 12px; color: var(--text-secondary); cursor: pointer;
+}
+.sync-dot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  background: var(--text-muted);
+}
+.sync-dot.ok   { background: #16A34A; }
+.sync-dot.busy { background: var(--accent); }
+.sync-dot.err  { background: #DC2626; }
+.sync-status-line {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 14px; font-weight: 600; margin-bottom: 6px;
+}
+.sync-error { font-size: 13px; color: #B91C1C; margin-bottom: 10px; }
+.sync-error:empty { display: none; }
+.sync-help { font-size: 14px; color: var(--text-secondary); margin-bottom: 16px; line-height: 1.45; }
+#sync-form[hidden] { display: none; }
+
 /* ── Recent Recipes (home) ── */
 .recipe-list { padding: 0 16px 120px; display: flex; flex-direction: column; gap: 12px; }
 

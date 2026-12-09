@@ -9,17 +9,40 @@
 
 ## ⚠️ The Most Important Things to Understand
 
+### Sync: the same recipes on iPhone, iPad and Mac
+Tap **Sync** on the home screen (next to Export backup) and set it up once on each device. After
+that, every change you make reaches your other devices by itself, a few seconds later. No more
+exporting and importing between devices.
+
+- The line above the Sync button says how it's going: **Synced** (green dot), **Saving…**,
+  **Offline. Will sync later**, or **Sync problem** (red dot: tap it to see what's wrong).
+- Setting it up needs two things: the name of your **private** GitHub repo (`recipes-data`,
+  filled in for you) and an **access key** from GitHub. The key lets this app, and only this app,
+  read and save that one repo.
+- **Making the access key** (about two minutes, once a year): on github.com, go to
+  Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new
+  token. Name: `Recipes sync`. Expiration: 1 year. Repository access: **Only select repositories →
+  recipes-data**. Permissions → Repository permissions → **Contents: Read and write**. Generate,
+  copy it, and paste it into Sync on each device.
+- **When the key expires,** the recipes stay on every device but stop syncing, and the line says
+  Sync problem. Make a new key the same way and paste it in with **Change access key**.
+- If the same recipe is changed on two devices before they've synced, the later change wins.
+- Deleting a recipe deletes it on every device. A backup can still bring it back
+  (Import backup → Merge).
+
 ### Clearing website data will wipe your recipes
 If you ever go to **Settings → Safari → Clear History and Website Data** on your iPhone (or clear browsing data on your Mac), all your recipes may be permanently deleted from that device. This cannot be undone.
 
 **Exception:** If you have added the app to your iPhone home screen as a shortcut, your recipes are protected from Safari data clearing. They will survive.
 
-**The only full protection is a current backup saved in Google Drive.**
+**With Sync set up,** a copy of every recipe is also kept in your private GitHub repo, so clearing
+one device loses nothing: set up Sync on it again and the recipes come back.
 
-Export a backup every time you add or change anything — this is essential.
+**Still export a backup now and then** (Apps Check-up reminds you every 90 days) and file it in
+Google Drive: it's the second copy, in case anything goes wrong with GitHub.
 
 ### Photos must always be URLs — never uploaded from your device
-If you upload a photo from your photo library, it is stored in the browser cache and **will be lost** if website data is cleared. It also **will not sync** to other devices.
+If you upload a photo from your photo library, the whole photo is stored inside the recipe. It does sync, but a phone photo is large and makes every sync slower for every device.
 
 Always use a photo URL — a direct link to an image on a recipe website. These are permanent and survive any browser clearing.
 

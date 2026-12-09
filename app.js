@@ -81,8 +81,22 @@ function toggleFavourite(id) {
 }
 
 function saveRecipes() {
+  writeRecipes();
+  if (typeof Sync !== 'undefined') Sync.schedule();
+}
+
+// Writes this device's copy without asking for a sync (used by the sync itself).
+function writeRecipes() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state.recipes));
 }
+
+// Deleted recipes are remembered (id → when), so a deletion reaches the other devices
+// instead of the recipe coming back from them at the next sync.
+const DELETED_KEY = 'recipes_deleted_v1';
+function getDeleted() {
+  try { return JSON.parse(localStorage.getItem(DELETED_KEY)) || {}; } catch { return {}; }
+}
+function setDeleted(d) { localStorage.setItem(DELETED_KEY, JSON.stringify(d)); }
 
 function getRecipe(id) {
   return state.recipes.find(r => r.id === id);
@@ -100,6 +114,7 @@ function saveRecipe(recipe) {
 
 function deleteRecipe(id) {
   state.recipes = state.recipes.filter(r => r.id !== id);
+  const d = getDeleted(); d[id] = Date.now(); setDeleted(d);
   saveRecipes();
 }
 
@@ -238,7 +253,13 @@ function renderHome() {
       </button>
     </div>
 
+    <div class="sync-line" id="sync-status"></div>
+
     <div class="backup-bar">
+      <button class="backup-btn" id="btn-sync">
+        ${iconSync(15)} Sync
+      </button>
+      <div class="backup-divider"></div>
       <button class="backup-btn" id="btn-export">
         ${iconDownload(15)} Export backup
       </button>
@@ -350,6 +371,9 @@ function bindHomeEvents(el) {
   el.querySelector('#btn-see-all')?.addEventListener('click', () => navigate('browse', { category: 'all' }));
   el.querySelector('#btn-add-home')?.addEventListener('click', () => navigate('add', { editingId: null }));
   el.querySelector('#btn-export')?.addEventListener('click', exportAllRecipes);
+  el.querySelector('#btn-sync')?.addEventListener('click', showSyncSheet);
+  el.querySelector('#sync-status')?.addEventListener('click', showSyncSheet);
+  renderSyncStatus();
   el.querySelector('#import-file-input')?.addEventListener('change', e => {
     const file = e.target.files[0];
     if (file) importAllRecipes(file);
@@ -1013,9 +1037,26 @@ let catEditMode = false;
 function getCatPhotos() {
   try { return JSON.parse(localStorage.getItem(CAT_PHOTOS_KEY)) || {}; } catch { return {}; }
 }
+// When each category photo was last chosen, so the newest choice wins across devices.
+const CAT_PHOTOS_AT_KEY = 'cat_photos_at_v1';
+function getCatPhotoTimes() {
+  try { return JSON.parse(localStorage.getItem(CAT_PHOTOS_AT_KEY)) || {}; } catch { return {}; }
+}
+function setCatPhotos(photos, times) {
+  localStorage.setItem(CAT_PHOTOS_KEY, JSON.stringify(photos));
+  localStorage.setItem(CAT_PHOTOS_AT_KEY, JSON.stringify(times));
+}
 function setCatPhoto(catId, url) {
   const p = getCatPhotos(); p[catId] = url;
-  localStorage.setItem(CAT_PHOTOS_KEY, JSON.stringify(p));
+  const t = getCatPhotoTimes(); t[catId] = Date.now();
+  setCatPhotos(p, t);
+  if (typeof Sync !== 'undefined') Sync.schedule();
+}
+// Category photos from a backup file count as chosen now.
+function restoreCatPhotos(photos) {
+  const t = getCatPhotoTimes(), now = Date.now();
+  for (const id of Object.keys(photos)) t[id] = now;
+  setCatPhotos(photos, t);
 }
 function catPhotoFor(cat) {
   return getCatPhotos()[cat.id] || cat.img;
@@ -1427,23 +1468,37 @@ function importAllRecipes(file) {
       el.querySelector('#import-merge').addEventListener('click', () => {
         close();
         let added = 0;
+        const deleted = getDeleted();
         for (const recipe of incoming) {
           if (!state.recipes.find(r => r.id === recipe.id)) {
+            // A recipe deleted earlier and now brought back from a backup counts as new,
+            // or the sync would delete it again.
+            if (deleted[recipe.id]) { recipe.updatedAt = Date.now(); delete deleted[recipe.id]; }
             state.recipes.push(recipe);
             added++;
           }
         }
-        if (data.catPhotos) localStorage.setItem(CAT_PHOTOS_KEY, JSON.stringify(data.catPhotos));
+        setDeleted(deleted);
+        if (data.catPhotos) restoreCatPhotos(data.catPhotos);
         saveRecipes();
         renderHome();
         showToast(`${added} recipes imported ✓`);
       });
 
-      el.querySelector('#import-replace').addEventListener('click', () => {
+      el.querySelector('#import-replace').addEventListener('click', async () => {
         close();
-        if (!confirm(`This will delete all ${state.recipes.length} existing recipes and replace with the ${incoming.length} from the backup. Are you sure?`)) return;
+        const synced = typeof Sync !== 'undefined' && Sync.cfg();
+        if (!confirm(`This will delete all ${state.recipes.length} existing recipes and replace with the ${incoming.length} from the backup.${synced ? ' Your other devices will be replaced too.' : ''} Are you sure?`)) return;
+        // Fetch the other devices' recipes first, so they are replaced too rather than coming back.
+        if (synced) await Sync.run();
+        const now = Date.now();
+        const keep = new Set(incoming.map(r => r.id));
+        const deleted = getDeleted();
+        for (const r of state.recipes) if (!keep.has(r.id)) deleted[r.id] = now;
+        for (const r of incoming) { r.updatedAt = now; delete deleted[r.id]; }
+        setDeleted(deleted);
         state.recipes = incoming;
-        if (data.catPhotos) localStorage.setItem(CAT_PHOTOS_KEY, JSON.stringify(data.catPhotos));
+        if (data.catPhotos) restoreCatPhotos(data.catPhotos);
         saveRecipes();
         renderHome();
         showToast(`${incoming.length} recipes imported ✓`);
@@ -1629,6 +1684,7 @@ const iconEdit     = (s=17) => svg('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 
 const iconTrash    = (s=17) => svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',s);
 const iconDownload = (s=17) => svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',s);
 const iconCheck    = (s=18) => svg('<polyline points="20 6 9 17 4 12"/>',s);
+const iconSync     = (s=18) => svg('<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M3 21v-5h5"/>',s);
 const iconUpload   = (s=18) => svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',s);
 
 // ── Utility ────────────────────────────────────────────────────────────────
@@ -1657,6 +1713,9 @@ function init() {
 
   // Swipe to go back
   initSwipeGesture();
+
+  // Share recipes with the other devices (only once sync is set up on this one)
+  startSync();
 
   // Register service worker
   if ('serviceWorker' in navigator) {

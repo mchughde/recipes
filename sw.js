@@ -1,4 +1,4 @@
-const CACHE_NAME = 'recipes-v36';
+const CACHE_NAME = 'recipes-v37';
 
 // Is the request for our app files (local Mac, iPhone via IP, or GitHub Pages)?
 const isAppFile = url =>
@@ -20,6 +20,10 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+
+  // Sync with GitHub goes straight to the network: never cached (it carries the access key and
+  // the recipes), and saves (PUT) can't be cached anyway.
+  if (e.request.method !== 'GET' || url.hostname === 'api.github.com') return;
 
   // App shell files: always network-first so updates are instant on all devices.
   // Cache is only used as an offline fallback.

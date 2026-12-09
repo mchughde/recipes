@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Test tools for the Recipes check suite only; never loaded by the app.",
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
