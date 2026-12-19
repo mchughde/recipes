@@ -870,22 +870,32 @@ function confirmDelete(id) {
 
 // ── URL Import ─────────────────────────────────────────────────────────────
 
+// Free go-betweens that fetch a page for us (a browser can't read other sites directly),
+// tried in order. Checked 20 Dec 2026 against ~15 free services: only Jina's reader worked
+// (it returns the full page, recipe data included, when asked for X-Return-Format: html).
+// allorigins and codetabs were down that day but are kept as backups in case they return.
+// Dropped: corsproxy.io (now needs an account key), cors.eu.org (rate-limit page for
+// everything), microlink and cors.lol (need paid keys), Wayback Machine (browser can't read it).
 const CORS_PROXIES = [
-  url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
-  url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+  { url: u => `https://r.jina.ai/${u}`, headers: { 'X-Return-Format': 'html' }, timeout: 30000 },
+  { url: u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}` },
+  { url: u => `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(u)}` },
 ];
 
 async function fetchHTML(url) {
   for (const proxy of CORS_PROXIES) {
     try {
-      const res = await fetch(proxy(url), { signal: AbortSignal.timeout(12000) });
+      const res = await fetch(proxy.url(url), {
+        headers: proxy.headers || {},
+        signal: AbortSignal.timeout(proxy.timeout || 12000),
+      });
       if (res.ok) {
         const text = await res.text();
         if (text.length > 500) return text; // sanity check
       }
     } catch { /* try next proxy */ }
   }
-  throw new Error('Could not fetch the page. Check the URL and try again.');
+  throw new Error('Could not fetch the page. Check the link, or open the recipe in Safari, copy its text and paste it into the box below.');
 }
 
 function findRecipeJSONLD(doc) {
@@ -908,9 +918,16 @@ function findRecipeJSONLD(doc) {
   return null;
 }
 
+// Some sites write &quot; &#39; &amp; etc. into their recipe data; turn them back into characters.
+function decodeEntities(s) {
+  const el = document.createElement('textarea');
+  el.innerHTML = String(s);
+  return el.value;
+}
+
 function extractIngredients(data) {
   return (data.recipeIngredient || [])
-    .map(s => String(s).trim())
+    .map(s => decodeEntities(s).trim())
     .filter(Boolean);
 }
 
@@ -920,17 +937,17 @@ function extractMethod(data) {
 
   const addStep = item => {
     if (!item) return;
-    if (typeof item === 'string') { steps.push(item.trim()); return; }
+    if (typeof item === 'string') { steps.push(decodeEntities(item).trim()); return; }
     if (item['@type'] === 'HowToSection') {
       (item.itemListElement || []).forEach(addStep);
       return;
     }
-    const text = (item.text || item.name || '').trim();
+    const text = decodeEntities(item.text || item.name || '').trim();
     if (text) steps.push(text);
   };
 
   if (Array.isArray(raw)) raw.forEach(addStep);
-  else if (typeof raw === 'string') raw.split(/\n+/).forEach(s => s.trim() && steps.push(s.trim()));
+  else if (typeof raw === 'string') decodeEntities(raw).split(/\n+/).forEach(s => s.trim() && steps.push(s.trim()));
 
   return steps.filter(Boolean);
 }
@@ -1187,7 +1204,7 @@ async function importFromURL() {
     let timings     = { prepTime: '', cookTime: '', servings: '' };
 
     if (ld) {
-      title       = (ld.name || '').trim();
+      title       = decodeEntities(ld.name || '').trim();
       ingredients = extractIngredients(ld);
       method      = extractMethod(ld);
       image       = extractImage(ld, doc);
